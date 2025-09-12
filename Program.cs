@@ -1,8 +1,8 @@
-// Program.cs
 using scanner;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
+#if WINDOWS
 // Win32 API - 隐藏控制台窗口
 [DllImport("kernel32.dll")]
 static extern IntPtr GetConsoleWindow();
@@ -11,7 +11,8 @@ static extern IntPtr GetConsoleWindow();
 static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
 const int SW_HIDE = 0;
-
+#endif
+Console.OutputEncoding = System.Text.Encoding.UTF8;
 // 确保只运行一个实例
 using var mutex = new Mutex(true, "ScannerServiceMutex", out bool createdNew);
 if (!createdNew)
@@ -19,12 +20,14 @@ if (!createdNew)
     return; // 已有实例在运行
 }
 
+#if WINDOWS
 // 隐藏控制台窗口
 var consoleWindow = GetConsoleWindow();
 if (consoleWindow != IntPtr.Zero)
 {
     ShowWindow(consoleWindow, SW_HIDE);
 }
+#endif
 
 // 处理命令行参数
 if (args.Length > 0)
@@ -35,15 +38,10 @@ if (args.Length > 0)
 
 var builder = Host.CreateApplicationBuilder(args);
 
-// 移除Windows服务配置，改为普通后台应用
-// builder.Services.AddWindowsService(option =>
-// {
-//     option.ServiceName = "ScannerService";
-// });
-
 builder.Services.AddLogging(configure =>
 {
     configure.ClearProviders();
+    configure.AddConsole(); // 控制台输出
     configure.AddProvider(new FileLoggerProvider()); // 添加文件日志
 });
 
@@ -100,6 +98,7 @@ static void InstallAutoStart()
         string exePath = Environment.ProcessPath ?? "";
         string appName = "ScannerService";
 
+#if WINDOWS
         // 注册表方式设置开机自启
         using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
             @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true);
@@ -110,6 +109,16 @@ static void InstallAutoStart()
             WriteLog("开机自启设置成功");
             Console.WriteLine("开机自启设置成功！");
         }
+#else
+        // Linux 下写入 ~/.config/autostart
+        string autostartDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), ".config", "autostart");
+        Directory.CreateDirectory(autostartDir);
+        string desktopFile = Path.Combine(autostartDir, $"{appName}.desktop");
+        File.WriteAllText(desktopFile,
+            $"[Desktop Entry]\nType=Application\nExec={exePath}\nHidden=false\nNoDisplay=false\nX-GNOME-Autostart-enabled=true\nName={appName}\n");
+        WriteLog("Linux 开机自启设置成功");
+        Console.WriteLine("Linux 开机自启设置成功！");
+#endif
     }
     catch (Exception ex)
     {
@@ -124,6 +133,7 @@ static void UninstallAutoStart()
     {
         string appName = "ScannerService";
 
+#if WINDOWS
         using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
             @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true);
 
@@ -137,6 +147,19 @@ static void UninstallAutoStart()
         {
             Console.WriteLine("未找到开机自启项");
         }
+#else
+        string desktopFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), ".config", "autostart", $"{appName}.desktop");
+        if (File.Exists(desktopFile))
+        {
+            File.Delete(desktopFile);
+            WriteLog("Linux 已移除开机自启");
+            Console.WriteLine("Linux 开机自启已移除！");
+        }
+        else
+        {
+            Console.WriteLine("Linux 未找到开机自启项");
+        }
+#endif
     }
     catch (Exception ex)
     {
@@ -150,14 +173,18 @@ static void CheckStatus()
     try
     {
         string appName = "ScannerService";
+        bool isAutoStart = false;
 
-        // 检查开机自启
+#if WINDOWS
         using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
             @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run");
 
-        bool isAutoStart = key?.GetValue(appName) != null;
+        isAutoStart = key?.GetValue(appName) != null;
+#else
+        string desktopFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), ".config", "autostart", $"{appName}.desktop");
+        isAutoStart = File.Exists(desktopFile);
+#endif
 
-        // 检查是否正在运行
         bool isRunning = Process.GetProcessesByName("scanner").Length > 1;
 
         Console.WriteLine($"开机自启: {(isAutoStart ? "已启用" : "未启用")}");

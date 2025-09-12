@@ -4,7 +4,7 @@
         <TargetFramework>net9.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
-        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        <RuntimeIdentifiers>linux-x64;win-x64</RuntimeIdentifiers>
         <SelfContained>true</SelfContained>
         <PublishSingleFile>true</PublishSingleFile>
         <OutputType>WinExe</OutputType>  <!-- 改为WinExe，不显示控制台 -->
@@ -13,11 +13,17 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.6"/>
-        <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="9.0.0" />
         <PackageReference Include="System.IO.Ports" Version="9.0.9" />
         <PackageReference Include="System.Management" Version="9.0.9" />
     </ItemGroup>
-
+    <!-- Linux特定的包 -->
+    <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+        <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="9.0.0" />
+    </ItemGroup>
+    <!-- Windows特定的包 -->
+    <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+        <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="9.0.0" />
+    </ItemGroup>
     <ItemGroup>
       <None Update="cmd\install.bat">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
@@ -29,4 +35,14 @@
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
     </ItemGroup>
+    <PropertyGroup>
+        <NoWarn>CA1416</NoWarn>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-x86' Or '$(RuntimeIdentifier)' == 'win-arm64'">
+        <DefineConstants>WINDOWS</DefineConstants>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == 'linux-arm64'">
+        <DefineConstants></DefineConstants>
+    </PropertyGroup>
 </Project>
