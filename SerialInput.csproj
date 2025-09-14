@@ -9,6 +9,7 @@
         <PublishSingleFile>true</PublishSingleFile>
         <OutputType>WinExe</OutputType>  <!-- 改为WinExe，不显示控制台 -->
         <UserSecretsId>dotnet-scanner-6c07c7f3-c2f3-4dc0-9b7e-3322439c203f</UserSecretsId>
+        <RootNamespace>SerialInput</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>

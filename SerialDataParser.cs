@@ -2,20 +2,30 @@
 
 using System.Text;
 
-namespace scanner;
+namespace SerialInput;
 
 public abstract class SerialDataParser
 {
     /// <summary>
     /// 解析串口数据
     /// </summary>
-    public static ParsedData ParseSerialData(byte[] data)
+    public static ParsedData ParseSerialData(byte[] data, string encodingName = "UTF-8")
     {
         var result = new ParsedData();
         try
         {
+            Encoding encoding;
+            try
+            {
+                encoding = Encoding.GetEncoding(encodingName);
+            }
+            catch
+            {
+                encoding = Encoding.UTF8; // 默认回退
+            }
+
             // UTF-8解码
-            string decodedString = Encoding.UTF8.GetString(data).Trim('\r', '\n', '\0');
+            var decodedString = encoding.GetString(data).Trim('\r', '\n', '\0');
             result.RawText = decodedString;
 
             if (string.IsNullOrEmpty(decodedString))
@@ -30,22 +40,22 @@ public abstract class SerialDataParser
             }
 
             // 解析参数格式的数据 (P1:value,P2:value,...)
-            var parameters = new Dictionary<string, string>();
-            string[] parts = decodedString.Split(',');
-
-            foreach (string part in parts)
-            {
-                if (part.Contains(':'))
-                {
-                    int colonIndex = part.IndexOf(':');
-                    string key = part.Substring(0, colonIndex).Trim();
-                    string value = part.Substring(colonIndex + 1).Trim();
-                    parameters[key] = value;
-                }
-            }
-
-            result.Parameters = parameters;
-            result.DisplayText = ExtractDisplayText(parameters);
+            // var parameters = new Dictionary<string, string>();
+            // string[] parts = decodedString.Split(',');
+            //
+            // foreach (string part in parts)
+            // {
+            //     if (part.Contains(':'))
+            //     {
+            //         int colonIndex = part.IndexOf(':');
+            //         string key = part.Substring(0, colonIndex).Trim();
+            //         string value = part.Substring(colonIndex + 1).Trim();
+            //         parameters[key] = value;
+            //     }
+            // }
+            //
+            // result.Parameters = parameters;
+            // result.DisplayText = ExtractDisplayText(parameters);
         }
         catch (Exception ex)
         {

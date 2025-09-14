@@ -1,7 +1,7 @@
 ﻿// FileLoggerProvider.cs
 using Microsoft.Extensions.Logging;
 
-namespace scanner;
+namespace SerialInput;
 
 public class FileLoggerProvider : ILoggerProvider
 {

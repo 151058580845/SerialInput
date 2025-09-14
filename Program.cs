@@ -1,6 +1,6 @@
-using scanner;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using SerialInput;
 
 #if WINDOWS
 // Win32 API - 隐藏控制台窗口

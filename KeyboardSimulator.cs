@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Diagnostics;
 
-namespace scanner;
+namespace SerialInput;
 
 public abstract class KeyboardSimulator
 {
@@ -126,13 +126,27 @@ public abstract class KeyboardSimulator
         var inputTitles = new[] { "notepad", "记事本", "editor", "chrome", "firefox", "word", "excel", "terminal" };
         return inputTitles.Any(t => titleLower.Contains(t));
     }
+    private static string GetClipboardTool()
+    {
+        var tools = new[] { "/usr/bin/xsel", "/usr/bin/xclip", "/bin/xsel", "/bin/xclip" };
+        foreach (var tool in tools)
+        {
+            if (File.Exists(tool))
+            {
+                return tool;
+            }
+        }
+        return null;
+    }
 
-    public static bool SendText(string text, bool addEnter = false, bool addTab = false)
+    /// <summary>
+    /// 剪切板粘贴方式发送文本
+    /// </summary>
+    public static bool SendTextClipboard(string text, bool addEnter = false, bool addTab = false)
     {
 #if WINDOWS
         if (string.IsNullOrEmpty(text)) return false;
-        bool success = SendTextViaClipboard(text); 
-        if (!success) success = SendTextViaUnicode(text);
+        bool success = SendTextViaClipboard(text);
         if (success)
         {
             if (addEnter) SendKey(VK_RETURN);
@@ -142,9 +156,50 @@ public abstract class KeyboardSimulator
 #else
         try
         {
-            Process.Start("xdotool", $"type \"{text}\"")?.WaitForExit();
-            if (addEnter) Process.Start("xdotool", "key Return")?.WaitForExit();
-            if (addTab) Process.Start("xdotool", "key Tab")?.WaitForExit();
+            var clipTool = GetClipboardTool();
+            if (clipTool == null) return false;
+            string args = clipTool.Contains("xsel") ? "-b -i" : "-selection clipboard -i";
+            var psi = new ProcessStartInfo(clipTool, args)
+            {
+                RedirectStandardInput = true,
+                UseShellExecute = false
+            };
+            using (var proc = Process.Start(psi))
+            {
+                proc.StandardInput.Write(text);
+                proc.StandardInput.Close();
+                proc.WaitForExit();
+            }
+            Process.Start("/usr/bin/xdotool", "key --clearmodifiers ctrl+v")?.WaitForExit();
+            return true;
+        }
+        catch { return false; }
+#endif
+    }
+
+    /// <summary>
+    /// 模拟逐字输入方式发送文本
+    /// </summary>
+    public static bool SendTextUnicode(string text, int delayMs = 10, bool addEnter = false, bool addTab = false)
+    {
+#if WINDOWS
+        if (string.IsNullOrEmpty(text)) return false;
+        foreach (char c in text)
+        {
+            SendTextViaUnicode(c.ToString());
+            Thread.Sleep(delayMs);
+        }
+        if (addEnter) SendKey(VK_RETURN);
+        if (addTab) SendKey(VK_TAB);
+        return true;
+#else
+        try
+        {
+            foreach (char c in text)
+            {
+                Process.Start("/usr/bin/xdotool", $"key --clearmodifiers {c}")?.WaitForExit();
+                Thread.Sleep(delayMs);
+            }
             return true;
         }
         catch { return false; }
@@ -154,13 +209,11 @@ public abstract class KeyboardSimulator
 #if WINDOWS
     private static bool SendTextViaClipboard(string text)
     {
-        // string? originalText = GetClipboardText();
         if (!SetClipboardText(text)) return false;
         keybd_event(VK_CONTROL, 0, 0, UIntPtr.Zero);
         keybd_event(VK_V, 0, 0, UIntPtr.Zero);
         keybd_event(VK_V, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
         keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
-        // if (originalText != null) SetClipboardText(originalText);
         return true;
     }
     private static bool SendTextViaUnicode(string text)
@@ -198,22 +251,9 @@ public abstract class KeyboardSimulator
                     }
                 }
             };
-
             SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
         }
         return true;
-    }
-    private static string? GetClipboardText()
-    {
-        if (!OpenClipboard(IntPtr.Zero)) return null;
-        IntPtr hData = GetClipboardData(CF_UNICODETEXT);
-        if (hData == IntPtr.Zero) { CloseClipboard(); return null; }
-        IntPtr pData = GlobalLock(hData);
-        if (pData == IntPtr.Zero) { CloseClipboard(); return null; }
-        string text = Marshal.PtrToStringUni(pData) ?? "";
-        GlobalUnlock(hData);
-        CloseClipboard();
-        return text;
     }
     private static bool SetClipboardText(string text)
     {

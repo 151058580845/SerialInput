@@ -1,6 +1,6 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "scanner", "scanner.csproj", "{231C1E1F-5ABB-484F-A588-80167B8452EC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SerialInput", "SerialInput.csproj", "{231C1E1F-5ABB-484F-A588-80167B8452EC}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
