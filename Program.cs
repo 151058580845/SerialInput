@@ -14,7 +14,7 @@ const int SW_HIDE = 0;
 #endif
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 // 确保只运行一个实例
-using var mutex = new Mutex(true, "ScannerServiceMutex", out bool createdNew);
+using var mutex = new Mutex(true, "SerialInputMutex", out bool createdNew);
 if (!createdNew)
 {
     return; // 已有实例在运行
@@ -95,8 +95,8 @@ static void InstallAutoStart()
 {
     try
     {
-        string exePath = Environment.ProcessPath ?? "";
-        string appName = "ScannerService";
+        string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? "";
+        string appName = "SerialInput";
 
 #if WINDOWS
         // 注册表方式设置开机自启
@@ -110,12 +110,32 @@ static void InstallAutoStart()
             Console.WriteLine("开机自启设置成功！");
         }
 #else
-        // Linux 下写入 ~/.config/autostart
-        string autostartDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), ".config", "autostart");
+
+        string autostartDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Personal),
+            ".config", "autostart");
+
         Directory.CreateDirectory(autostartDir);
+
         string desktopFile = Path.Combine(autostartDir, $"{appName}.desktop");
-        File.WriteAllText(desktopFile,
-            $"[Desktop Entry]\nType=Application\nExec={exePath}\nHidden=false\nNoDisplay=false\nX-GNOME-Autostart-enabled=true\nName={appName}\n");
+
+        string desktopContent =
+            "[Desktop Entry]\n" +
+            "Type=Application\n" +
+            $"Name={appName}\n" +
+            $"Exec=\"{exePath}\"\n" +
+            "Terminal=false\n" +
+            "X-GNOME-Autostart-enabled=true\n";
+
+        File.WriteAllText(desktopFile, desktopContent);
+
+// 确保可执行权限
+        try
+        {
+            Process.Start("chmod", $"+x \"{desktopFile}\"");
+        }
+        catch { }
+
         WriteLog("Linux 开机自启设置成功");
         Console.WriteLine("Linux 开机自启设置成功！");
 #endif
@@ -131,7 +151,7 @@ static void UninstallAutoStart()
 {
     try
     {
-        string appName = "ScannerService";
+        string appName = "SerialInput";
 
 #if WINDOWS
         using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
@@ -167,12 +187,11 @@ static void UninstallAutoStart()
         Console.WriteLine($"移除失败: {ex.Message}");
     }
 }
-
 static void CheckStatus()
 {
     try
     {
-        string appName = "ScannerService";
+        string appName = "SerialInput";
         bool isAutoStart = false;
 
 #if WINDOWS
@@ -205,7 +224,7 @@ static void WriteLog(string message)
     {
         string logPath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "ScannerService");
+            "SerialInput");
 
         Directory.CreateDirectory(logPath);
 

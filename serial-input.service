@@ -1,0 +1,33 @@
+[Unit]
+Description=Serial Input Service
+Documentation=Serial communication service
+After=network.target
+After=systemd-user-sessions.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+User=one   # 改成你的桌面用户名
+Group=one
+ExecStart=/data/publish/SerialInput
+WorkingDirectory=/data/publish/
+Environment=DOTNET_ENVIRONMENT=Production
+
+# 串口访问权限
+SupplementaryGroups=dialout
+
+# 日志配置
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=serial-input
+
+# 安全配置（可选，增强安全性）
+# NoNewPrivileges=true
+# ProtectSystem=strict
+# ProtectHome=true
+# ReadWritePaths=/data/publish/SerialInput/
+
+[Install]
+WantedBy=multi-user.target

@@ -6,7 +6,7 @@ echo 正在移除扫码枪服务...
 
 REM 获取当前目录
 set "CURRENT_DIR=%~dp0"
-set "EXE_NAME=scanner.exe"
+set "EXE_NAME=SerialInput.exe"
 set "EXE_PATH=%CURRENT_DIR%%EXE_NAME%"
 
 REM 检查可执行文件是否存在

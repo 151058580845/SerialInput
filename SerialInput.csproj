@@ -26,15 +26,18 @@
         <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="9.0.0" />
     </ItemGroup>
     <ItemGroup>
-      <None Update="cmd\install.bat">
+      <None Update="install.bat">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="cmd\status.bat">
+      <None Update="status.bat">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
-      <None Update="cmd\uninstall.bat">
+      <None Update="uninstall.bat">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       </None>
+    </ItemGroup>
+    <ItemGroup>
+      <Folder Include="cmd\" />
     </ItemGroup>
     <PropertyGroup>
         <NoWarn>CA1416</NoWarn>
@@ -42,8 +45,10 @@
     <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'win-x86' Or '$(RuntimeIdentifier)' == 'win-arm64'">
         <DefineConstants>WINDOWS</DefineConstants>
     </PropertyGroup>
-
-    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == 'linux-arm64'">
-        <DefineConstants></DefineConstants>
+    <PropertyGroup>
+        <DefineConstants>WINDOWS</DefineConstants>
     </PropertyGroup>
+<!--    <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == 'linux-arm64'">-->
+<!--        <DefineConstants></DefineConstants>-->
+<!--    </PropertyGroup>-->
 </Project>

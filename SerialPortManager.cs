@@ -107,6 +107,12 @@ public class SerialPortManager : IDisposable
     {
         try
         {
+            // ✅ 先判断是否已经连接并且串口是打开的
+            if (_serialPorts.TryGetValue(name, out var existingSp) && existingSp.IsOpen)
+            {
+                _logger.LogInformation($"串口 {name} ({portName}) 已经连接，无需重新连接");
+                return true;
+            }
             Disconnect(name);
             Encoding encoding;
             try
@@ -167,7 +173,11 @@ public class SerialPortManager : IDisposable
                 byte[] tempBuffer = new byte[bytesToRead];
                 sp.Read(tempBuffer, 0, bytesToRead);
                 _buffers[name].AddRange(tempBuffer);
-                if (IsPacketComplete(_buffers[name]))
+
+                // 获取当前串口的编码
+                string encodingName = _configs.TryGetValue(name, out var cfg) ? cfg.Encoding : "UTF-8";
+
+                if (IsPacketComplete(_buffers[name], encodingName))
                 {
                     ProcessCompletePacket(name, _buffers[name].ToArray());
                     _buffers[name].Clear();
@@ -175,12 +185,35 @@ public class SerialPortManager : IDisposable
             }
         }
     }
-
-    private bool IsPacketComplete(List<byte> buffer)
+    private bool IsPacketComplete(List<byte> buffer, string encodingName)
     {
         if (buffer.Count == 0) return false;
-        byte lastByte = buffer[^1];
-        return lastByte == 0x0D || lastByte == 0x0A;
+
+        try
+        {
+            var encoding = Encoding.GetEncoding(encodingName);
+            string dataStr = encoding.GetString(buffer.ToArray());
+
+            // ① 如果包含协议字段 P1:，优先用协议字段判断
+            if (dataStr.Contains("P1:"))
+            {
+                return dataStr.Contains("P31:");
+            }
+
+            // ② 如果没有协议字段，则用结尾字符判断
+            byte lastByte = buffer[^1];
+            if (lastByte == 0x0D || lastByte == 0x0A)
+            {
+                return true;
+            }
+
+            // ③ 两者都没有，则不校验
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void ProcessCompletePacket(string name, byte[] packet)

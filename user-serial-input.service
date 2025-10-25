@@ -1,0 +1,35 @@
+[Unit]
+Description=Serial Input Service (User Session)
+Documentation=Serial communication service for clipboard and keyboard input
+After=graphical.target
+Wants=graphical.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+RestartPreventExitStatus=0
+
+# 程序路径和工作目录
+ExecStart=/data/publish/SerialInput
+WorkingDirectory=/data/publish/
+
+# 环境变量（确保能访问桌面会话）
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=%h/.Xauthority
+
+
+# 日志配置
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=serial-input
+
+# 进程管理
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

@@ -122,6 +122,7 @@ public abstract class KeyboardSimulator
 
     private static bool IsInputControl(string className, string windowTitle)
     {
+        return true;
         string titleLower = windowTitle.ToLower();
         var inputTitles = new[] { "notepad", "记事本", "editor", "chrome", "firefox", "word", "excel", "terminal" };
         return inputTitles.Any(t => titleLower.Contains(t));
