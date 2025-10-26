@@ -1,4 +1,4 @@
-﻿
+
 namespace SerialInput;
 
 public class BarcodeWorkerService : BackgroundService
@@ -57,7 +57,9 @@ public class BarcodeWorkerService : BackgroundService
 
             if (!_portConfigs.TryGetValue(portName, out var cfg))
             {
-                _logger.LogWarning($"未找到 {portName} 的配置，忽略数据");
+                // 如果没有配置，使用默认配置（剪贴板模式）
+                _logger.LogInformation($"未找到 {portName} 的配置，使用默认配置（剪贴板模式）");
+                HandleScannerDataClipboard(data);
                 return;
             }
 
