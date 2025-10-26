@@ -1,4 +1,4 @@
-﻿// SerialPortManager.cs
+// SerialPortManager.cs
 using System.IO.Ports;
 using System.Text;
 using System.Diagnostics;
@@ -36,7 +36,17 @@ public class SerialPortManager : IDisposable
     {
         try
         {
+            var autoConnect = _config.GetValue<bool>("BarcodeService:AutoConnect", false);
             var connConfigs = _config.GetSection("Conn").Get<List<SerialPortConfig>>() ?? new();
+            
+            // 如果启用 AutoConnect 或没有配置，则自动扫描所有串口
+            if (autoConnect || connConfigs.Count == 0)
+            {
+                _logger.LogInformation("自动扫描并连接所有串口...");
+                return AutoConnectAllPorts();
+            }
+            
+            // 否则使用配置的串口
             bool anyConnected = false;
             foreach (var cfg in connConfigs)
             {
@@ -65,6 +75,52 @@ public class SerialPortManager : IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "自动连接失败");
+            return false;
+        }
+    }
+    
+    private bool AutoConnectAllPorts()
+    {
+        try
+        {
+            var availablePorts = SerialPort.GetPortNames();
+            bool anyConnected = false;
+            
+            foreach (var portName in availablePorts)
+            {
+                // 为每个端口创建默认配置（使用剪贴板模式）
+                var cfg = new SerialPortConfig
+                {
+                    Type = 1, // 剪贴板发送
+                    PortName = portName,
+                    Name = portName,
+                    BaudRate = 9600,
+                    DataBits = 8,
+                    StopBits = 1,
+                    Parity = "None",
+                    ReadTimeout = 300,
+                    WriteTimeout = 300,
+                    Encoding = "UTF-8"
+                };
+                
+                if (ConnectToPort(portName, portName, cfg))
+                {
+                    _logger.LogInformation($"已自动连接到串口: {portName}");
+                    StatusChanged?.Invoke($"已自动连接到串口: {portName}");
+                    anyConnected = true;
+                }
+            }
+            
+            if (!anyConnected)
+            {
+                _logger.LogWarning("未发现任何可用的串口设备");
+            }
+            
+            return anyConnected;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "自动连接所有串口失败");
             return false;
         }
     }
