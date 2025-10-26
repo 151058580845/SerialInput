@@ -1,4 +1,4 @@
-﻿// SerialPortManager.cs
+// SerialPortManager.cs
 using System.IO.Ports;
 using System.Text;
 using System.Diagnostics;
@@ -65,6 +65,58 @@ public class SerialPortManager : IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "自动连接失败");
+            return false;
+        }
+    }
+
+    public bool AutoConnectAllPorts()
+    {
+        try
+        {
+            var availablePorts = SerialPort.GetPortNames();
+            _logger.LogInformation($"检测到 {availablePorts.Length} 个串口: {string.Join(", ", availablePorts)}");
+
+            if (availablePorts.Length == 0)
+            {
+                _logger.LogWarning("未检测到任何串口设备");
+                return false;
+            }
+
+            bool anyConnected = false;
+            foreach (var portName in availablePorts)
+            {
+                // 创建默认配置用于自动连接
+                var cfg = new SerialPortConfig
+                {
+                    Type = 1, // 默认使用剪切板输出
+                    PortName = portName,
+                    Name = portName,
+                    BaudRate = 9600,
+                    DataBits = 8,
+                    StopBits = 1,
+                    Parity = "None",
+                    ReadTimeout = 300,
+                    WriteTimeout = 300,
+                    Encoding = "UTF-8"
+                };
+
+                if (ConnectToPort(portName, portName, cfg))
+                {
+                    StatusChanged?.Invoke($"已自动连接到串口: {portName}");
+                    anyConnected = true;
+                    _logger.LogInformation($"成功连接到串口 {portName}");
+                }
+                else
+                {
+                    _logger.LogWarning($"无法连接到串口 {portName}");
+                }
+            }
+
+            return anyConnected;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "自动连接所有串口失败");
             return false;
         }
     }
@@ -254,7 +306,18 @@ public class SerialPortManager : IDisposable
 
     private void TryReconnect(object? state)
     {
-        if (!_isDisposed) AutoConnect();
+        if (_isDisposed) return;
+
+        // 检查配置决定使用哪种连接模式
+        bool autoConnect = _config.GetValue<bool>("BarcodeService:AutoConnect", false);
+        if (autoConnect)
+        {
+            AutoConnectAllPorts();
+        }
+        else
+        {
+            AutoConnect();
+        }
     }
 
     public void Dispose()

@@ -1,0 +1,45 @@
+feat: 添加 AutoConnect 自动连接功能和增强跨平台自启动支持
+
+实现了两个主要功能:
+
+1. AutoConnect 自动连接功能
+   - 新增 BarcodeService:AutoConnect 配置项
+   - AutoConnect=true: 自动扫描并连接所有可用串口，使用默认配置，输出到剪切板
+   - AutoConnect=false: 使用 Conn 配置数组连接指定串口
+   - 支持自动重连机制
+
+2. 增强跨平台自启动支持
+   - Windows: 改进注册表启动项管理
+   - Linux: 增强 XDG autostart 支持
+   - 支持系统: Ubuntu, Kylin(麒麟), UOS(统信), Deepin
+   - 新增 Linux Shell 脚本: install.sh, uninstall.sh, status.sh
+
+代码变更:
+- SerialPortManager.cs: 新增 AutoConnectAllPorts() 方法
+- BarcodeWorkerService.cs: 根据 AutoConnect 配置选择连接模式
+- Program.cs: 增强 Linux 自启动兼容性
+- appsettings.json: 添加 AutoConnect 配置
+
+新增文件:
+- install.sh, uninstall.sh, status.sh: Linux 自启动管理脚本
+- README.md: 项目总体说明
+- AUTOSTART_README.md: 自启动详细配置指南
+- CHANGES.md: 详细更新说明
+- IMPLEMENTATION_SUMMARY.md: 实现总结
+- TESTING_GUIDE.md: 完整测试指南
+
+功能特性:
+- ✅ 自动连接所有串口 (AutoConnect=true)
+- ✅ 配置连接模式 (AutoConnect=false)
+- ✅ Windows 用户登录自启动
+- ✅ Linux 用户登录自启动 (支持多桌面环境)
+- ✅ 剪切板输出
+- ✅ 自动重连机制
+- ✅ 跨平台兼容性
+
+测试建议:
+- 测试多个串口设备自动连接
+- 测试 Windows 注册表自启动
+- 测试 Linux XDG autostart 在不同桌面环境
+- 测试 Kylin 和 UOS 系统兼容性
+- 测试热插拔自动重连

@@ -10,7 +10,7 @@ Restart=always
 RestartSec=5
 RestartPreventExitStatus=0
 
-# 程序路径和工作目录
+# 程序路径和工作目录（请根据实际路径修改）
 ExecStart=/data/publish/SerialInput
 WorkingDirectory=/data/publish/
 
@@ -19,12 +19,15 @@ Environment=DOTNET_ENVIRONMENT=Production
 Environment=DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=%h/.Xauthority
+Environment=XDG_RUNTIME_DIR=/run/user/%U
 
+# 串口访问权限
+SupplementaryGroups=dialout
 
 # 日志配置
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=serial-input
+SyslogIdentifier=serial-input-user
 
 # 进程管理
 KillMode=mixed

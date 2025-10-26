@@ -99,45 +99,67 @@ static void InstallAutoStart()
         string appName = "SerialInput";
 
 #if WINDOWS
-        // 注册表方式设置开机自启
+        // 注册表方式设置开机自启 - 用户登录时启动
         using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
             @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true);
 
         if (key != null)
         {
             key.SetValue(appName, $"\"{exePath}\"");
-            WriteLog("开机自启设置成功");
-            Console.WriteLine("开机自启设置成功！");
+            WriteLog("Windows 用户登录自启设置成功");
+            Console.WriteLine("Windows 用户登录自启设置成功！");
+            Console.WriteLine("程序将在用户登录时自动启动");
         }
 #else
-
-        string autostartDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.Personal),
-            ".config", "autostart");
+        // Linux 用户会话自启动 (支持 Ubuntu, 麒麟, 统信等)
+        string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+        string autostartDir = Path.Combine(homeDir, ".config", "autostart");
 
         Directory.CreateDirectory(autostartDir);
 
         string desktopFile = Path.Combine(autostartDir, $"{appName}.desktop");
 
+        // 创建 XDG autostart 桌面文件
         string desktopContent =
             "[Desktop Entry]\n" +
             "Type=Application\n" +
-            $"Name={appName}\n" +
-            $"Exec=\"{exePath}\"\n" +
+            $"Name=Serial Input Service\n" +
+            $"Comment=Serial port barcode scanner and scale reader\n" +
+            $"Exec={exePath}\n" +
             "Terminal=false\n" +
-            "X-GNOME-Autostart-enabled=true\n";
+            "Hidden=false\n" +
+            "X-GNOME-Autostart-enabled=true\n" +
+            "X-KDE-autostart-after=panel\n" +
+            "X-MATE-Autostart-enabled=true\n" +
+            "StartupNotify=false\n";
 
         File.WriteAllText(desktopFile, desktopContent);
 
-// 确保可执行权限
+        // 确保桌面文件有可执行权限
         try
         {
-            Process.Start("chmod", $"+x \"{desktopFile}\"");
+            var chmodProcess = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "chmod",
+                    Arguments = $"+x \"{desktopFile}\"",
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
+            };
+            chmodProcess.Start();
+            chmodProcess.WaitForExit();
         }
         catch { }
 
-        WriteLog("Linux 开机自启设置成功");
-        Console.WriteLine("Linux 开机自启设置成功！");
+        WriteLog($"Linux 用户登录自启设置成功: {desktopFile}");
+        Console.WriteLine("Linux 用户登录自启设置成功！");
+        Console.WriteLine($"桌面文件: {desktopFile}");
+        Console.WriteLine("程序将在用户登录桌面环境时自动启动");
+        Console.WriteLine("支持: Ubuntu, Kylin(麒麟), UOS(统信), Deepin 等系统");
 #endif
     }
     catch (Exception ex)
@@ -160,24 +182,29 @@ static void UninstallAutoStart()
         if (key?.GetValue(appName) != null)
         {
             key.DeleteValue(appName);
-            WriteLog("已移除开机自启");
-            Console.WriteLine("开机自启已移除！");
+            WriteLog("已移除 Windows 用户登录自启");
+            Console.WriteLine("Windows 用户登录自启已移除！");
         }
         else
         {
-            Console.WriteLine("未找到开机自启项");
+            Console.WriteLine("未找到 Windows 自启动项");
         }
 #else
-        string desktopFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), ".config", "autostart", $"{appName}.desktop");
+        string desktopFile = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Personal), 
+            ".config", "autostart", $"{appName}.desktop");
+            
         if (File.Exists(desktopFile))
         {
             File.Delete(desktopFile);
-            WriteLog("Linux 已移除开机自启");
-            Console.WriteLine("Linux 开机自启已移除！");
+            WriteLog("已移除 Linux 用户登录自启");
+            Console.WriteLine("Linux 用户登录自启已移除！");
+            Console.WriteLine($"已删除: {desktopFile}");
         }
         else
         {
-            Console.WriteLine("Linux 未找到开机自启项");
+            Console.WriteLine("未找到 Linux 自启动项");
+            Console.WriteLine($"路径: {desktopFile}");
         }
 #endif
     }
