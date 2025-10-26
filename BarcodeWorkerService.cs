@@ -1,4 +1,4 @@
-﻿
+
 namespace SerialInput;
 
 public class BarcodeWorkerService : BackgroundService
@@ -23,6 +23,11 @@ public class BarcodeWorkerService : BackgroundService
         // 读取配置
         var connConfigs = _config.GetSection("Conn").Get<List<SerialPortConfig>>() ?? new();
         _portConfigs = connConfigs.ToDictionary(c => c.Name, c => c, StringComparer.OrdinalIgnoreCase);
+        
+        // 检查是否启用自动连接模式
+        bool autoConnect = _config.GetValue<bool>("BarcodeService:AutoConnect", false);
+        _logger.LogInformation($"连接模式: {(autoConnect ? "自动连接所有串口" : "使用配置连接")}");
+        
         // 初始化 MQTT 长连接（只取第一个电子秤的连接信息）
         // var scaleCfg = connConfigs.FirstOrDefault(c => c.Type == 2 && !string.IsNullOrWhiteSpace(c.Conn));
         // if (scaleCfg != null)
@@ -36,8 +41,17 @@ public class BarcodeWorkerService : BackgroundService
         _serialManager.DataReceived += OnSerialDataReceived;
         _serialManager.StatusChanged += OnStatusChanged;
 
-        // 尝试连接
-        _serialManager.AutoConnect();
+        // 根据配置选择连接模式
+        if (autoConnect)
+        {
+            _logger.LogInformation("开始自动连接所有可用串口...");
+            _serialManager.AutoConnectAllPorts();
+        }
+        else
+        {
+            _logger.LogInformation("使用配置文件连接串口...");
+            _serialManager.AutoConnect();
+        }
 
         // 保持服务运行
         while (!stoppingToken.IsCancellationRequested)
@@ -55,10 +69,21 @@ public class BarcodeWorkerService : BackgroundService
         {
             _logger.LogInformation($"[{portName}] 收到数据: {data.RawText}");
 
+            // 如果没有找到配置，说明是自动连接模式，默认使用剪切板输出
             if (!_portConfigs.TryGetValue(portName, out var cfg))
             {
-                _logger.LogWarning($"未找到 {portName} 的配置，忽略数据");
-                return;
+                bool autoConnect = _config.GetValue<bool>("BarcodeService:AutoConnect", false);
+                if (autoConnect)
+                {
+                    _logger.LogInformation($"{portName} 使用自动连接模式，默认输出到剪切板");
+                    HandleScannerDataClipboard(data);
+                    return;
+                }
+                else
+                {
+                    _logger.LogWarning($"未找到 {portName} 的配置，忽略数据");
+                    return;
+                }
             }
 
             switch (cfg.Type)
